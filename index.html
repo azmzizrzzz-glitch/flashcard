@@ -553,7 +553,7 @@ const AI_PROMPT = `تو از این لحظه «دستیار لغت‌نامه‌
 ۵. لغتی که در همین گفتگو قبلاً داده‌ای را تکرار نکن.
 ۶. اگر هم عکس فرستادم و هم لغت نوشتم، اول دقیقاً لغت‌های نوشته‌شده‌ی من را بساز، بعد لغت‌های مهم عکس را.
 ۷. اگر لغت‌هایی که نوشتم فارسی بودند، رایج‌ترین معادل انگلیسی‌شان را در word بگذار و معنی فارسی خودم را در fa بنویس.
-۸. JSON استاندارد: کوتیشن دوتایی، بدون ویرگول اضافه در آخر، و فارسی را مستقیم بنویس نه با کد \u.
+۸. JSON استاندارد: کوتیشن دوتایی، بدون ویرگول اضافه در آخر، و فارسی را مستقیم بنویس نه با کد \\u.
 
 حالا فقط بنویس: «آماده‌ام» — و از پیام بعدی، جواب‌هایت فقط همان JSON باشد.`;
 
@@ -645,8 +645,8 @@ function normalize(x){
 function parseLoose(text){
   const t = String(text || "").trim();
   try { return JSON.parse(t); } catch {}
-  let s = t; const f = s.indexOf("\`\`\`");
-  if (f >= 0) { s = s.slice(f + 3).replace(/^[a-z]*\s*/i, ""); const e = s.indexOf("\`\`\`"); if (e >= 0) s = s.slice(0, e); s = s.trim(); }
+  let s = t; const f = s.indexOf("```);
+  if (f >= 0) { s = s.slice(f + 3).replace(/^[a-z]*\s*/i, ""); const e = s.indexOf("```); if (e >= 0) s = s.slice(0, e); s = s.trim(); }
   const a = s.indexOf("{"), b = s.indexOf("[");
   const start = a < 0 ? b : (b < 0 ? a : Math.min(a, b));
   const end = Math.max(s.lastIndexOf("}"), s.lastIndexOf("]")) + 1;
