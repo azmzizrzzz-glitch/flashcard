@@ -645,8 +645,9 @@ function normalize(x){
 function parseLoose(text){
   const t = String(text || "").trim();
   try { return JSON.parse(t); } catch {}
-  let s = t; const f = s.indexOf("```);
-  if (f >= 0) { s = s.slice(f + 3).replace(/^[a-z]*\s*/i, ""); const e = s.indexOf("```); if (e >= 0) s = s.slice(0, e); s = s.trim(); }
+  const FENCE = String.fromCharCode(96, 96, 96);   // سه بک‌تیک پشت‌سرهم (فنس کد)
+  let s = t; const f = s.indexOf(FENCE);
+  if (f >= 0) { s = s.slice(f + 3).replace(/^[a-z]*\s*/i, ""); const e = s.indexOf(FENCE); if (e >= 0) s = s.slice(0, e); s = s.trim(); }
   const a = s.indexOf("{"), b = s.indexOf("[");
   const start = a < 0 ? b : (b < 0 ? a : Math.min(a, b));
   const end = Math.max(s.lastIndexOf("}"), s.lastIndexOf("]")) + 1;
