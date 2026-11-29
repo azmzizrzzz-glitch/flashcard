@@ -193,13 +193,13 @@ function setRate(r){ rate = r; try { localStorage.setItem("vocab-rate", String(r
 const FSSIZES = [[.9,"۹۰٪"],[1,"۱۰۰٪"],[1.15,"۱۱۵٪"],[1.3,"۱۳۰٪"]];
 let fscale = 1;
 try { fscale = parseFloat(localStorage.getItem("vocab-fs")) || 1; } catch (e) {}
-function applyFs(v){
+function applyFs(v, save = true){
   if (!Number.isFinite(v)) return;
   fscale = v;
   document.documentElement.style.setProperty("--fscale", String(v));
-  try { localStorage.setItem("vocab-fs", String(v)); } catch (e) {}
+  if (save) try { localStorage.setItem("vocab-fs", String(v)); } catch (e) {}
 }
-applyFs(fscale);
+applyFs(fscale, false);   // موقع شروع فقط اعمال می‌شود؛ ذخیره فقط وقتی کاربر خودش تغییر دهد
 /* جریمه‌ی غلط تایپ: چند بار پشت‌سرهم باید املای درست را تایپ کنی تا از لغت بگذری — فقط از تب «تنظیمات»؛ ۰ = خاموش */
 const PEN_MAX = 20;
 let penaltyN = 5;
@@ -553,7 +553,7 @@ const AI_PROMPT = `تو از این لحظه «دستیار لغت‌نامه‌
 ۵. لغتی که در همین گفتگو قبلاً داده‌ای را تکرار نکن.
 ۶. اگر هم عکس فرستادم و هم لغت نوشتم، اول دقیقاً لغت‌های نوشته‌شده‌ی من را بساز، بعد لغت‌های مهم عکس را.
 ۷. اگر لغت‌هایی که نوشتم فارسی بودند، رایج‌ترین معادل انگلیسی‌شان را در word بگذار و معنی فارسی خودم را در fa بنویس.
-۸. JSON استاندارد: کوتیشن دوتایی، بدون ویرگول اضافه در آخر، و فارسی را مستقیم بنویس نه با کد \\u.
+۸. JSON استاندارد: کوتیشن دوتایی، بدون ویرگول اضافه در آخر، و فارسی را مستقیم بنویس نه با کد \u.
 
 حالا فقط بنویس: «آماده‌ام» — و از پیام بعدی، جواب‌هایت فقط همان JSON باشد.`;
 
@@ -611,7 +611,10 @@ function viewData(){
     <p class="muted" style="margin-top:0">پشتیبان کامل شامل مرحله و زمان مرور، مرحله و زمان تایپ، و ستاره‌ی هر لغت است. آن را برای خودت در تلگرام بفرست و در دستگاه دیگر وارد کن؛ نسخه‌ی جدیدتر هر لغت برنده می‌شود.</p>
     <button class="btn" data-act="exportjson">گرفتن پشتیبان (JSON)</button>
     <p><button class="btn ghost" data-act="exportanki">خروجی برای Anki (TSV)</button></p>
-    <p class="muted" id="persist"></p></div>`;
+    <p class="muted" id="persist"></p></div>
+  <div class="panel"><h2 style="margin-top:0">🗑 پاک‌کردن کامل همه‌چیز</h2>
+    <p class="muted" style="margin-top:0">همه‌ی لغت‌ها با سابقه‌شان — مراحل مرور و تایپ، تاریخ‌ها، ستاره‌ها — و تنظیمات برنامه (جریمه، سرعت صدا، اندازه‌ی فونت، نوع کارت) برای همیشه پاک می‌شوند؛ مثل روز اول نصب. واردکردن نمی‌تواند چیزی پاک کند، فقط همین دکمه پاک می‌کند. برگشت ندارد مگر با پشتیبان — اگر می‌خواهی برگردد، اول «گرفتن پشتیبان (JSON)» را بزن.</p>
+    <button class="btn bad" data-act="wipe">پاک‌کردن کامل — همه‌چیز مثل روز اول</button></div>`;
 }
 function renderPersist(){
   const el = $("#persist"); if (!el) return;
@@ -642,8 +645,8 @@ function normalize(x){
 function parseLoose(text){
   const t = String(text || "").trim();
   try { return JSON.parse(t); } catch {}
-  let s = t; const f = s.indexOf("```");
-  if (f >= 0) { s = s.slice(f + 3).replace(/^[a-z]*\s*/i, ""); const e = s.indexOf("```"); if (e >= 0) s = s.slice(0, e); s = s.trim(); }
+  let s = t; const f = s.indexOf("\`\`\`");
+  if (f >= 0) { s = s.slice(f + 3).replace(/^[a-z]*\s*/i, ""); const e = s.indexOf("\`\`\`"); if (e >= 0) s = s.slice(0, e); s = s.trim(); }
   const a = s.indexOf("{"), b = s.indexOf("[");
   const start = a < 0 ? b : (b < 0 ? a : Math.min(a, b));
   const end = Math.max(s.lastIndexOf("}"), s.lastIndexOf("]")) + 1;
@@ -682,6 +685,20 @@ async function importText(text){
   }
   toast(`${added} لغت جدید · ${updated} به‌روز · ${skipped} ردشده${importMode === "typing" ? " · به‌صورت کارت تایپ" : ""}`);
   session = null; render();
+}
+
+// پاک‌کردن کامل: همه‌ی لغت‌ها + سابقه‌ی مرور/تایپ + تنظیمات؛ مثل روز اول نصب
+async function wipeAll(){
+  await new Promise(res => { const r = store("readwrite").clear(); r.onsuccess = res; r.onerror = res; });
+  words.clear();
+  for (const k of ["vocab-penalty", "vocab-imode", "vocab-rate", "vocab-fs"]) try { localStorage.removeItem(k); } catch (e) {}
+  penaltyN = 5; importMode = "main"; rate = 1; fscale = 1;
+  typer = {stage: "all", tag: "all", star: "all", mode: "shuffle", list: null, i: 0, state: "ask", typed: "", ok: false, pen: null};
+  test = {stage: "all", tag: "all", star: "all", dir: "en", mode: "shuffle", list: null, i: 0, shown: false, state: "card", verdict: null, pen: null};
+  session = null;
+  $("#modal").innerHTML = "";
+  render();
+  toast("همه‌چیز پاک شد — مثل روز اول");
 }
 async function saveFile(name, text, mime){
   const file = new File([text], name, {type: mime});
@@ -748,6 +765,19 @@ document.addEventListener("click", async e => {
   else if (act === "endsession") { session = null; render(); }
   else if (act === "open") openWord(t.dataset.id);
   else if (act === "close") $("#modal").innerHTML = "";
+  else if (act === "wipe") {
+    $("#modal").innerHTML = `<div class="sheet-bg" data-act="close"><div class="sheet" data-nofocus>
+      <h2 style="margin-top:0">🗑 پاک‌کردن کامل همه‌چیز</h2>
+      <p class="muted">همه‌ی لغت‌ها (${live().length} لغت) با مراحل مرور و تایپ، تاریخ‌ها، ستاره‌ها و تنظیمات برای همیشه پاک می‌شوند؛ مثل روز اول نصب. برگشت ندارد — اگر پشتیبان نداری و می‌خواهی داشته باشی، اول «گرفتن پشتیبان (JSON)» را بزن.</p>
+      <div class="two"><button class="btn ghost" data-act="close">بی‌خیال</button><button class="btn bad" data-act="wipe2">ادامه</button></div></div></div>`;
+  }
+  else if (act === "wipe2") {
+    $("#modal").innerHTML = `<div class="sheet-bg" data-act="close"><div class="sheet" data-nofocus>
+      <h2 style="margin-top:0">مطمئنی؟</h2>
+      <p class="muted">آخرین اخطار: همه‌ی ${live().length} لغت و همه‌ی سابقه برای همیشه پاک می‌شود و برگرداندن فقط با پشتیبان ممکن است.</p>
+      <div class="two"><button class="btn ghost" data-act="close">بی‌خیال</button><button class="btn bad" data-act="wipedo">همه‌چیز پاک شود</button></div></div></div>`;
+  }
+  else if (act === "wipedo") await wipeAll();
   else if (act === "del") { const w = words.get(t.dataset.id); w.deleted = true; w.updatedAt = Date.now(); await put(w); $("#modal").innerHTML = ""; toast("حذف شد"); render(); }
   else if (act === "reset") { const w = words.get(t.dataset.id); w.stage = 0; w.due = today(); w.updatedAt = Date.now(); await put(w); $("#modal").innerHTML = ""; toast("مرور به روز 0 برگشت"); render(); }
   else if (act === "tyreset") { const w = words.get(t.dataset.id); w.tstage = 0; w.tdue = today(); w.updatedAt = Date.now(); await put(w); $("#modal").innerHTML = ""; toast("تایپ به روز 0 برگشت"); render(); }
