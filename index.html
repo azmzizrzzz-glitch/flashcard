@@ -107,7 +107,9 @@ button{cursor:pointer;border:0;background:none}
 .row .m{flex:1;color:var(--mute);font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .badge{font-size:.74rem;padding:2px 9px;border-radius:99px;background:var(--acc-soft);color:var(--acc);white-space:nowrap}
 .badge.due{background:var(--bad-soft);color:var(--bad)}
-input[type=search],select,textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 14px;min-height:46px}
+input[type=search],input[type=text],input:not([type]),select,textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 14px;min-height:46px}
+input[type=text][dir=ltr]{text-align:left}
+input[type=text][dir=rtl]{text-align:right}
 textarea{min-height:120px;direction:ltr;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem}
 textarea.promptbox{direction:rtl;font-family:inherit;font-size:.85rem;line-height:1.9;min-height:260px;resize:vertical}
 label.f{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
@@ -256,6 +258,7 @@ function fullCardHTML(w){
 
 /* ---------- وضعیت صفحه ---------- */
 let tab = "today";
+let listTag = "all";              // فیلتر تگ در بخش «لغت‌ها»
 let session = null;               // مرور امروز
 let test = {stage: "all", tag: "all", star: "all", dir: "en", mode: "shuffle", list: null, i: 0, shown: false, state: "card", verdict: null, pen: null};   // تست: خودارزیابی + جریمه، بدون اثر روی زمان‌بندی
 let typer = {stage: "all", tag: "all", star: "all", mode: "shuffle", list: null, i: 0, state: "ask", typed: "", ok: false, pen: null};   // زمان‌بندی مستقل تایپ: tstage/tdue روی هر لغت؛ pen = جریمه‌ی جاری (فقط در همین جلسه)
@@ -269,7 +272,7 @@ function render(){
   const dueN = dueList().length;
   $("#sub").textContent = live().length ? `${live().length} لغت · ${dueN} برای امروز` : "";
   $("#view").innerHTML = ({today: viewToday, all: viewAll, type: viewType, test: viewTest, data: viewData, settings: viewSettings})[tab]();
-  if (tab === "all") renderList();
+  if (tab === "all") { renderTagBar(); renderList(); }
   if (tab === "data") renderPersist();
   const focusAns = (tab === "type" && typer.list && (typer.state === "ask" || typer.state === "penalty"))
                || (tab === "test" && test.list && !!test.pen && test.pen.done < test.pen.need);
@@ -348,11 +351,23 @@ function viewSession(){
 function viewAll(){
   if (!live().length) return `<div class="empty"><div class="big">📭</div><p>هنوز لغتی نیست.</p></div>`;
   return `<input type="search" id="q" placeholder="جستجو در لغت یا معنی…" autocomplete="off" dir="auto">
+    <div class="fchips" id="tagbar" style="margin-top:10px"></div>
     <div class="panel" id="list" style="padding:6px 14px"></div>`;
+}
+const tagsOf = w => String(w.tags||"").split(/[\s,،]+/).filter(Boolean);   // تگ‌های یک لغت
+function renderTagBar(){   // چیپ‌های تگ برای فیلترکردن فهرست لغت‌ها
+  const el = $("#tagbar"); if (!el) return;
+  const counts = {};
+  live().forEach(w => tagsOf(w).forEach(tg => counts[tg] = (counts[tg]||0)+1));
+  const tags = Object.keys(counts).sort();
+  if (listTag !== "all" && !counts[listTag]) listTag = "all";   // این تگ دیگر وجود ندارد → برگشت به «همه»
+  el.innerHTML = tags.length ? `<button class="fchip${listTag==="all" ? " on" : ""}" data-act="ltag" data-val="all">همه<small>${live().length}</small></button>` +
+      tags.map(tg => `<button class="fchip${listTag===tg ? " on" : ""}" data-act="ltag" data-val="${esc(tg)}">${esc(tg)}<small>${counts[tg]}</small></button>`).join("") : "";
 }
 function renderList(){
   const q = ($("#q")?.value || "").trim().toLowerCase(), t = today();
   const items = live().filter(w => !q || [w.word,w.fa,w.en,w.tags].join(" ").toLowerCase().includes(q))
+                      .filter(w => listTag==="all" || tagsOf(w).includes(listTag))
                       .sort((a,b) => a.word.localeCompare(b.word));
   $("#list").innerHTML = items.length ? items.map(w => `<div class="row" data-act="open" data-id="${esc(w.id)}">
       <span class="w">${esc(w.word)}</span><span class="m">${esc(w.fa)}</span>
@@ -371,10 +386,29 @@ function openWord(id){
     ${fullCardHTML(w)}
     <p class="muted" style="text-align:center">${ty ? "مرور: غیرفعال — این لغت فقط در بخش تایپ می‌آید<br>" : `مرور: ${stageLabel(w.stage)} · بعدی: ${w.due <= today() ? "الان" : whenText(daysBetween(today(), w.due))}<br>`}
     تایپ: ${stageLabel(Number.isInteger(w.tstage) ? w.tstage : 0)} · بعدی: ${td <= today() ? "الان" : whenText(daysBetween(today(), td))}</p>
+    <p style="margin:10px 0"><button class="btn" data-act="edit" data-id="${esc(w.id)}">✏️ ویرایش لغت</button></p>
     <p style="margin:10px 0"><button class="btn soft" data-act="setmode" data-id="${esc(w.id)}" data-mode="${ty ? "main" : "typing"}">${ty ? "برگشت به مرور اصلی" : "⌨ فقط برای تایپ (از مرور اصلی خارج شود)"}</button></p>
     ${ty ? `<p style="margin:10px 0">${delBtn}</p>` : `<div class="two">${delBtn}${resetBtn}</div>`}
     <p style="margin:10px 0"><button class="btn ghost" data-act="tyreset" data-id="${esc(w.id)}">برگشت تایپ به روز 0</button></p>
     <p style="margin-top:10px"><button class="btn ghost" data-act="close">بستن</button></p></div></div>`;
+}
+function editWord(id){   // فرم ویرایش لغت — بعد از ذخیره، همان رکورد (با همان id و مرور) به‌روز می‌شود
+  const w = words.get(id); if (!w) return;
+  const F = (k, label, dir, ph) => `<label class="f">${label}</label>
+    <input type="text" id="e-${k}" dir="${dir}" value="${esc(w[k])}"${ph ? ` placeholder="${esc(ph)}"` : ""} autocomplete="off" spellcheck="false">`;
+  $("#modal").innerHTML = `<div class="sheet-bg" data-act="close"><div class="sheet" data-nofocus>
+    <h2 style="margin-top:0">✏️ ویرایش لغت</h2>
+    <p class="muted" style="margin:0">هر چه تغییر بدهی بعد از «ذخیره» برای همیشه ثبت می‌شود و در پشتیبان هم می‌آید.</p>
+    ${F("word","لغت (انگلیسی)","ltr")}
+    <div class="two"><div>${F("ipa","تلفظ (IPA)","ltr","/rɪˈzɪliənt/")}</div><div>${F("pos","نوع","ltr","adj.")}</div></div>
+    ${F("fa","معنی فارسی","rtl")}
+    ${F("en","توضیح انگلیسی","ltr")}
+    ${F("example","جمله‌ی نمونه","ltr")}
+    ${F("exampleFa","ترجمه‌ی جمله","rtl")}
+    ${F("related","لغت‌های مرتبط","ltr")}
+    ${F("tags","تگ‌ها — با ویرگول یا فاصله جدا کن","ltr","personality, work")}
+    <p style="margin:12px 0 0"><button class="btn" data-act="saveedit" data-id="${esc(w.id)}">ذخیره</button></p>
+    <p style="margin:10px 0"><button class="btn ghost" data-act="close">انصراف</button></p></div></div>`;
 }
 
 /* --- تایپ (معکوس؛ زمان‌بندی مستقل با همان الگوی روزها — روی مرور کارت اثر ندارد) --- */
@@ -765,6 +799,21 @@ document.addEventListener("click", async e => {
   }
   else if (act === "endsession") { session = null; render(); }
   else if (act === "open") openWord(t.dataset.id);
+  else if (act === "edit") editWord(t.dataset.id);
+  else if (act === "ltag") { listTag = t.dataset.val || "all"; renderTagBar(); renderList(); }
+  else if (act === "saveedit") {                     // ذخیره‌ی فرم ویرایش — id عوض نمی‌شود تا مرور و تایپ و ستاره دست نخورد
+    const w = words.get(t.dataset.id); if (!w) return;
+    const g = k => ($("#e-"+k)?.value || "").trim();
+    const word = g("word");
+    if (!word) return toast("لغت نمی‌تواند خالی بماند");
+    Object.assign(w, {word, ipa: g("ipa"), pos: g("pos"), fa: g("fa"), en: g("en"),
+      example: g("example"), exampleFa: g("exampleFa"), related: g("related"), tags: g("tags")});
+    w.updatedAt = Date.now();
+    await put(w);
+    $("#modal").innerHTML = "";
+    toast("لغت به‌روز شد");
+    render();
+  }
   else if (act === "close") $("#modal").innerHTML = "";
   else if (act === "wipe") {
     $("#modal").innerHTML = `<div class="sheet-bg" data-act="close"><div class="sheet" data-nofocus>
