@@ -107,6 +107,7 @@ button{cursor:pointer;border:0;background:none}
 .row .m{flex:1;color:var(--mute);font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .badge{font-size:.74rem;padding:2px 9px;border-radius:99px;background:var(--acc-soft);color:var(--acc);white-space:nowrap}
 .badge.due{background:var(--bad-soft);color:var(--bad)}
+.badge.wrong{background:var(--bad);color:var(--bg);font-weight:700}
 input[type=search],input[type=text],input:not([type]),select,textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 14px;min-height:46px}
 input[type=text][dir=ltr]{text-align:left}
 input[type=text][dir=rtl]{text-align:right}
@@ -175,16 +176,33 @@ const loadAll = () => new Promise(res => { const q = store("readonly").getAll();
 const put = w => { words.set(w.id, w); return new Promise(res => { const r = store("readwrite").put(w); r.onsuccess = res; r.onerror = res; }); };
 const live = () => [...words.values()].filter(w => !w.deleted);
 
+/* ---------- شمارندهٔ اشتباه‌ها و لغت‌های مشکل‌دار ---------- */
+// هر اشتباه در مرور اصلی / تایپ / تست یکی از شمارنده‌های لغت را زیاد می‌کند و برای همیشه در IndexedDB می‌ماند
+const wrongs = w => (w.wmain || 0) + (w.wtype || 0) + (w.wtest || 0);
+const isProblem = w => wrongs(w) >= leechN;                       // «پرتکرار اشتباه» = رسیدن به آستانه
+function syncLeech(w){                                            // تگ پین‌شدهٔ «مشکل‌دار» را با شمارنده‌ها هماهنگ می‌کند
+  const ts = tagsOf(w), has = ts.includes(LEECH_TAG), want = isProblem(w);
+  if (has === want) return false;
+  const rest = ts.filter(t => t !== LEECH_TAG);
+  w.tags = (want ? rest.concat(LEECH_TAG) : rest).join(" ");
+  return true;
+}
+async function saveLeech(w){                                      // بعد از هر تغییر شمارنده: همگام‌سازی تگ + ذخیره
+  w.updatedAt = Date.now(); syncLeech(w); await put(w);
+}
+async function resyncLeechAll(){                                  // بعد از عوض‌شدن آستانه یا واردکردن فایل
+  for (const w of live()) if (syncLeech(w)) await saveLeech(w);
+}
+
 /* ---------- منطق مرور ---------- */
 const dueList = () => { const t = today(); return live().filter(w => !w.typingOnly && w.due <= t).sort((a,b) => a.due.localeCompare(b.due) || a.stage - b.stage); };   // لغت‌های «فقط تایپ» وارد مرور اصلی نمی‌شوند
 const stageLabel = s => `روز ${STAGES[s]}`;
 const whenText = n => n === 0 ? "همین الان" : n === 1 ? "فردا" : `${n} روز بعد`;
 
 async function grade(w, g){
-  if (g === "again") { w.stage = 0; w.due = today(); }
+  if (g === "again") { w.stage = 0; w.due = today(); w.wmain = (w.wmain || 0) + 1; }   // اشتباه مرور اصلی ثبت می‌شود
   else { w.stage = Math.min(w.stage + (g === "easy" ? 2 : 1), STAGES.length - 1); w.due = addDays(today(), STAGES[w.stage]); }
-  w.updatedAt = Date.now();
-  await put(w);
+  await saveLeech(w);
 }
 
 /* ---------- تلفظ ---------- */
@@ -210,6 +228,15 @@ function setPenalty(n){
   const v = parseInt(n, 10); if (!Number.isFinite(v)) return;
   penaltyN = Math.max(0, Math.min(PEN_MAX, v));
   try { localStorage.setItem("vocab-penalty", String(penaltyN)); } catch (e) {}
+}
+/* آستانهٔ «لغت مشکل‌دار»: با چند بار اشتباه (مجموع مرور + تایپ + تست) لغت مشکل‌دار می‌شود — فقط از تب «تنظیمات» */
+const LEECH_TAG = "مشکل‌دار", LEECH_MIN = 2, LEECH_MAX = 10;
+let leechN = 3;
+try { const v = parseInt(localStorage.getItem("vocab-leech"), 10); if (Number.isFinite(v)) leechN = Math.max(LEECH_MIN, Math.min(LEECH_MAX, v)); } catch (e) {}
+function setLeech(n){
+  const v = parseInt(n, 10); if (!Number.isFinite(v)) return;
+  leechN = Math.max(LEECH_MIN, Math.min(LEECH_MAX, v));
+  try { localStorage.setItem("vocab-leech", String(leechN)); } catch (e) {}
 }
 /* نوع کارت هنگام واردکردن: "main" (کارت اصلی) یا "typing" (کارت تایپ) — برای دسته‌های بعدی هم می‌ماند */
 let importMode = "main";
@@ -301,8 +328,8 @@ function filterChips(st, P, ty){
       chip(st.star==="star", P+"star", "star", "★ ستاره‌دار", starN, !starN);
   const tagCounts = {};
   base.forEach(w => String(w.tags||"").split(/[\s,،]+/).filter(Boolean).forEach(tg => tagCounts[tg] = (tagCounts[tg]||0)+1));
-  const tagList = Object.keys(tagCounts).sort().slice(0, 12);
-  const tagChips = tagList.map(tg => chip(st.tag===tg, P+"tag", tg, tg, tagCounts[tg])).join("");
+  const tagList = Object.keys(tagCounts).sort((a,b) => a===LEECH_TAG ? -1 : b===LEECH_TAG ? 1 : a.localeCompare(b)).slice(0, 12);   // تگ «مشکل‌دار» همیشه اول
+  const tagChips = tagList.map(tg => chip(st.tag===tg, P+"tag", tg, tg===LEECH_TAG ? "⚠ "+esc(tg) : esc(tg), tagCounts[tg])).join("");
   const pool = base.filter(w =>
     (st.stage==="all" || (st.stage==="due" ? gD(w)<=t0 : gS(w)===Number(st.stage))) &&
     (st.star==="all" || !!w.star) &&
@@ -322,6 +349,7 @@ function viewToday(){
   if (session) return viewSession();
   const due = dueList(), t = today();
   const upcoming = all.filter(w => !w.typingOnly && w.due > t).sort((a,b) => a.due.localeCompare(b.due))[0];
+  const probN = all.filter(isProblem).length;
   return `<div class="stats">
       <div class="stat"><b>${due.length}</b><span>برای مرور امروز</span></div>
       <div class="stat"><b>${all.filter(w => !w.typingOnly && w.stage === 0).length}</b><span>لغت جدید (روز 0)</span></div>
@@ -329,6 +357,9 @@ function viewToday(){
     ${due.length
       ? `<button class="btn" data-act="start">شروع مرور (${due.length} کارت)</button>`
       : `<div class="panel empty" style="padding:26px"><div class="big">🎉</div><p>برای امروز کاری نمانده.${upcoming ? `<br><span class="muted">مرور بعدی: ${whenText(daysBetween(t, upcoming.due))}</span>` : ""}</p></div>`}
+    ${probN ? `<div class="panel" style="margin-top:12px"><b>⚠ ${probN} لغت مشکل‌دار داری</b>
+      <p class="muted" style="margin:6px 0 10px">لغت‌هایی که پرتکرارترین اشتباه‌هایت بوده‌اند (در مرور، تایپ یا تست) و تگ «مشکل‌دار» گرفته‌اند.</p>
+      <button class="btn" data-act="goleech">دیدن و تمرین مشکل‌دارها</button></div>` : ""}
     <h2>لغت‌ها در هر مرحله</h2>${stageChips()}`;
 }
 function viewSession(){
@@ -350,8 +381,16 @@ function viewSession(){
 /* --- همه لغت‌ها --- */
 function viewAll(){
   if (!live().length) return `<div class="empty"><div class="big">📭</div><p>هنوز لغتی نیست.</p></div>`;
+  const prob = live().filter(isProblem), cardN = prob.filter(w => !w.typingOnly).length;
+  const prac = listTag === LEECH_TAG && prob.length
+    ? `<div class="panel" style="margin-top:10px"><b>⚠ تمرکز روی ${prob.length} لغت مشکل‌دار</b>
+       <p class="muted" style="margin:6px 0 10px">هر پاسخ درست در این تمرین‌ها یکی از اشتباه‌های ثبت‌شده را جبران می‌کند؛ لغتی که زیر آستانه برود خودش از این لیست خارج می‌شود.</p>
+       ${cardN ? `<div class="two"><button class="btn" data-act="cprac">تمرین کارتی (${cardN})</button><button class="btn" data-act="yprac">تمرین تایپی (${prob.length})</button></div>`
+               : `<button class="btn" data-act="yprac">تمرین تایپی (${prob.length})</button>`}</div>`
+    : "";
   return `<input type="search" id="q" placeholder="جستجو در لغت یا معنی…" autocomplete="off" dir="auto">
     <div class="fchips" id="tagbar" style="margin-top:10px"></div>
+    ${prac}
     <div class="panel" id="list" style="padding:6px 14px"></div>`;
 }
 const tagsOf = w => String(w.tags||"").split(/[\s,،]+/).filter(Boolean);   // تگ‌های یک لغت
@@ -359,20 +398,23 @@ function renderTagBar(){   // چیپ‌های تگ برای فیلترکردن �
   const el = $("#tagbar"); if (!el) return;
   const counts = {};
   live().forEach(w => tagsOf(w).forEach(tg => counts[tg] = (counts[tg]||0)+1));
-  const tags = Object.keys(counts).sort();
+  const tags = Object.keys(counts).sort((a,b) => a === LEECH_TAG ? -1 : b === LEECH_TAG ? 1 : a.localeCompare(b));   // تگ «مشکل‌دار» پین‌شده: همیشه اول
   if (listTag !== "all" && !counts[listTag]) listTag = "all";   // این تگ دیگر وجود ندارد → برگشت به «همه»
   el.innerHTML = tags.length ? `<button class="fchip${listTag==="all" ? " on" : ""}" data-act="ltag" data-val="all">همه<small>${live().length}</small></button>` +
-      tags.map(tg => `<button class="fchip${listTag===tg ? " on" : ""}" data-act="ltag" data-val="${esc(tg)}">${esc(tg)}<small>${counts[tg]}</small></button>`).join("") : "";
+      tags.map(tg => `<button class="fchip${listTag===tg ? " on" : ""}" data-act="ltag" data-val="${esc(tg)}">${tg===LEECH_TAG ? "⚠ " : ""}${esc(tg)}<small>${counts[tg]}</small></button>`).join("") : "";
 }
 function renderList(){
   const q = ($("#q")?.value || "").trim().toLowerCase(), t = today();
   const items = live().filter(w => !q || [w.word,w.fa,w.en,w.tags].join(" ").toLowerCase().includes(q))
                       .filter(w => listTag==="all" || tagsOf(w).includes(listTag))
-                      .sort((a,b) => a.word.localeCompare(b.word));
+                      .sort(listTag===LEECH_TAG
+                        ? (a,b) => wrongs(b) - wrongs(a) || a.word.localeCompare(b.word)   // مشکل‌دارها: بیشترین اشتباه اول
+                        : (a,b) => a.word.localeCompare(b.word));
   $("#list").innerHTML = items.length ? items.map(w => `<div class="row" data-act="open" data-id="${esc(w.id)}">
       <span class="w">${esc(w.word)}</span><span class="m">${esc(w.fa)}</span>
       ${spk(w, true)}
       ${starBtn(w, true)}
+      ${isProblem(w) ? `<span class="badge wrong" title="پرتکرار اشتباه">×${wrongs(w)}</span>` : ""}
       ${w.typingOnly ? `<span class="badge">⌨ تایپ</span>` : `<span class="badge ${w.due <= t ? "due" : ""}">${stageLabel(w.stage)}</span>`}</div>`).join("")
     : `<div class="empty" style="padding:20px">چیزی پیدا نشد</div>`;
 }
@@ -382,11 +424,14 @@ function openWord(id){
   const ty = !!w.typingOnly;
   const delBtn = `<button class="btn bad" data-act="del" data-id="${esc(w.id)}">حذف</button>`;
   const resetBtn = `<button class="btn soft" data-act="reset" data-id="${esc(w.id)}">برگشت مرور به روز 0</button>`;
+  const wr = wrongs(w);
   $("#modal").innerHTML = `<div class="sheet-bg" data-act="close"><div class="sheet" data-nofocus>
     ${fullCardHTML(w)}
     <p class="muted" style="text-align:center">${ty ? "مرور: غیرفعال — این لغت فقط در بخش تایپ می‌آید<br>" : `مرور: ${stageLabel(w.stage)} · بعدی: ${w.due <= today() ? "الان" : whenText(daysBetween(today(), w.due))}<br>`}
     تایپ: ${stageLabel(Number.isInteger(w.tstage) ? w.tstage : 0)} · بعدی: ${td <= today() ? "الان" : whenText(daysBetween(today(), td))}</p>
+    ${wr ? `<p class="muted" style="text-align:center">⚠ اشتباه‌ها — مرور: ${w.wmain || 0} · تایپ: ${w.wtype || 0} · تست: ${w.wtest || 0} · مجموع: ${wr}</p>` : ""}
     <p style="margin:10px 0"><button class="btn" data-act="edit" data-id="${esc(w.id)}">✏️ ویرایش لغت</button></p>
+    ${wr ? `<p style="margin:10px 0"><button class="btn soft" data-act="leechreset" data-id="${esc(w.id)}">صفرکردن شمارندهٔ اشتباه‌ها</button></p>` : ""}
     <p style="margin:10px 0"><button class="btn soft" data-act="setmode" data-id="${esc(w.id)}" data-mode="${ty ? "main" : "typing"}">${ty ? "برگشت به مرور اصلی" : "⌨ فقط برای تایپ (از مرور اصلی خارج شود)"}</button></p>
     ${ty ? `<p style="margin:10px 0">${delBtn}</p>` : `<div class="two">${delBtn}${resetBtn}</div>`}
     <p style="margin:10px 0"><button class="btn ghost" data-act="tyreset" data-id="${esc(w.id)}">برگشت تایپ به روز 0</button></p>
@@ -448,7 +493,7 @@ function viewType(){
       <p style="text-align:center"><button class="btn ghost small" data-act="tyend">خروج از تایپ</button></p>`;
   }
   const F = filterChips(typer, "y", true);
-  return `<div class="panel"><p class="muted" style="margin-top:0">معنی فارسی را می‌بینی و انگلیسی‌اش را تایپ می‌کنی. تایپ زمان‌بندی مستقل خودش را دارد (با همان الگوی روزها): درست = یک مرحله جلوتر؛ غلط = برگشت به روز 0 فقط در تایپ — مرور کارت اصلی عقب نمی‌رود. غلط‌ها آخر جلسه تکرار می‌شوند.${penaltyN > 0 ? ` با هر غلط جریمه هم داری: املای درست را ${penaltyN} بار پشت‌سرهم تایپ می‌کنی تا لغت بعدی بیاید (از تنظیمات قابل تغییر).` : ""}</p>
+  return `<div class="panel"><p class="muted" style="margin-top:0">معنی فارسی را می‌بینی و انگلیسی‌اش را تایپ می‌کنی. تایپ زمان‌بندی مستقل خودش را دارد (با همان الگوی روزها): درست = یک مرحله جلوتر؛ غلط = برگشت به روز 0 فقط در تایپ — مرور کارت اصلی عقب نمی‌رود. غلط‌ها آخر جلسه تکرار می‌شوند.${penaltyN > 0 ? ` با هر غلط جریمه هم داری: املای درست را ${penaltyN} بار پشت‌سرهم تایپ می‌کنی تا لغت بعدی بیاید (از تنظیمات قابل تغییر).` : ""} هر پاسخ درست هم اگر لغت شمارندهٔ اشتباه داشته باشد، یکی از آن‌ها را کم می‌کند.</p>
     <label class="f">کدام لغت‌ها؟ (بر اساس مرحله‌ی تایپ)</label>
     <div class="fchips">${F.stageChips}</div>
     <label class="f">ستاره‌ها</label>
@@ -548,7 +593,7 @@ function viewTest(){
       <div class="two"><button class="btn ghost" data-act="tprev">قبلی</button><button class="btn" data-act="tnext">بعدی</button></div>` + foot;
   }
   const F = filterChips(test, "t");
-  return `<div class="panel"><p class="muted" style="margin-top:0">اینجا می‌توانی هر لغتی را هر چند بار که خواستی مرور کنی، بدون این‌که زمان‌بندی تغییر کند. بعد از ورق‌زدن، خودت را ارزیابی کن: با «بلد بودم» نتیجه «درست بود» و با «بلد نبودم» نتیجه «غلط بود» نشان داده می‌شود${penaltyN > 0 ? ` و جریمه‌ی تایپ (${penaltyN} بار نوشتن املای درست) فعال می‌شود` : ""}.</p>
+  return `<div class="panel"><p class="muted" style="margin-top:0">اینجا می‌توانی هر لغتی را هر چند بار که خواستی مرور کنی، بدون این‌که زمان‌بندی تغییر کند. بعد از ورق‌زدن، خودت را ارزیابی کن: با «بلد بودم» نتیجه «درست بود» و با «بلد نبودم» نتیجه «غلط بود» نشان داده می‌شود${penaltyN > 0 ? ` و جریمه‌ی تایپ (${penaltyN} بار نوشتن املای درست) فعال می‌شود` : ""}. «بلد نبودم» در شمارندهٔ اشتباه لغت ثبت می‌شود و «بلد بودم» اگر لغت شمارندهٔ اشتباه داشته باشد، یکی را جبران می‌کند.</p>
     <label class="f">کدام لغت‌ها؟ (بر اساس مرحله)</label>
     <div class="fchips">${F.stageChips}</div>
     <label class="f">ستاره‌ها</label>
@@ -608,6 +653,10 @@ function viewSettings(){
     <p class="muted" style="margin-top:0">هر بار در تب «تایپ» یا «تست» املای لغتی را غلط بزنی، تا از آن لغت بگذری باید املای درستش را به تعداد همین عدد پشت‌سرهم تایپ کنی (املای درست را می‌بینی و کپی می‌کنی). یک غلط وسط کار، شمارنده را صفر می‌کند. صفر = جریمه خاموش.</p>
     <div class="stepper"><button class="btn ghost small" data-act="pen" data-d="-1" aria-label="کمتر">−</button><input type="number" id="pen" min="0" max="${PEN_MAX}" step="1" value="${penaltyN}" inputmode="numeric" aria-label="تعداد تایپ جریمه"><button class="btn ghost small" data-act="pen" data-d="1" aria-label="بیشتر">+</button></div>
     <p class="muted" style="text-align:center;margin:6px 0 0">${penaltyN === 0 ? "جریمه خاموش است" : `${penaltyN} بار تایپ درست پشت‌سرهم`}</p></div>
+  <div class="panel"><h2 style="margin-top:0">⚠ آستانهٔ لغت مشکل‌دار</h2>
+    <p class="muted" style="margin-top:0">هر لغتی که مجموع اشتباه‌هایش در مرور اصلی، تایپ و تست به این عدد برسد «مشکل‌دار» می‌شود: تگ پین‌شدهٔ «مشکل‌دار» می‌گیرد، در لیست لغت‌ها با نشان قرمز ×ن دیده می‌شود و می‌توانی فقط روی همین‌ها تمرین کنی — با دکمه‌های «تمرین کارتی/تایپی» در بخش لغت‌ها، یا با انتخاب تگ «مشکل‌دار» در تست و تایپ. هر پاسخ درست در تایپ و تست یکی از اشتباه‌ها را جبران می‌کند؛ لغت وقتی زیر آستانه برود خودش از لیست خارج می‌شود. صفر کردن دستی هم از صفحهٔ خود لغت ممکن است.</p>
+    <div class="stepper"><button class="btn ghost small" data-act="leech" data-d="-1" aria-label="کمتر">−</button><input type="number" id="leech" min="${LEECH_MIN}" max="${LEECH_MAX}" step="1" value="${leechN}" inputmode="numeric" aria-label="آستانهٔ مشکل‌دار"><button class="btn ghost small" data-act="leech" data-d="1" aria-label="بیشتر">+</button></div>
+    <p class="muted" style="text-align:center;margin:6px 0 0">بعد از ${leechN} بار اشتباه، لغت مشکل‌دار می‌شود</p></div>
   <div class="panel"><h2 style="margin-top:0">🤖 پرامپت آماده‌ی هوش مصنوعی</h2>
     <p class="muted" style="margin-top:0">این متن را یک بار در شروع گفتگو با هر هوش مصنوعی (ChatGPT، Claude، Gemini و…) بچسبان و بفرست. از آن به بعد در همان گفتگو هر عکس یا لغتی بفرستی، جوابش فقط یک JSON آماده می‌شود؛ آن JSON را کپی کن و در تب «داده‌ها» بچسبان تا لغت‌ها وارد شوند.</p>
     <textarea class="promptbox" readonly>${esc(AI_PROMPT)}</textarea>
@@ -642,7 +691,7 @@ function viewData(){
   "typingOnly": true
 }]}</pre><p class="muted">فقط «word» اجباری است؛ فیلد اختیاری «typingOnly»: true یعنی این لغت فقط برای تمرین تایپ است و در مرور اصلی نمی‌آید (بعداً از صفحه‌ی خود لغت هم می‌توانی تغییرش بدهی).</p></details></div>
   <div class="panel"><h2 style="margin-top:0">پشتیبان و انتقال</h2>
-    <p class="muted" style="margin-top:0">پشتیبان کامل شامل مرحله و زمان مرور، مرحله و زمان تایپ، و ستاره‌ی هر لغت است. آن را برای خودت در تلگرام بفرست و در دستگاه دیگر وارد کن؛ نسخه‌ی جدیدتر هر لغت برنده می‌شود.</p>
+    <p class="muted" style="margin-top:0">پشتیبان کامل شامل مرحله و زمان مرور، مرحله و زمان تایپ، ستاره و شمارندهٔ اشتباه‌های هر لغت است. آن را برای خودت در تلگرام بفرست و در دستگاه دیگر وارد کن؛ نسخه‌ی جدیدتر هر لغت برنده می‌شود.</p>
     <button class="btn" data-act="exportjson">گرفتن پشتیبان (JSON)</button>
     <p><button class="btn ghost" data-act="exportanki">خروجی برای Anki (TSV)</button></p>
     <p class="muted" id="persist"></p></div>
@@ -662,7 +711,7 @@ function renderPersist(){
 }
 
 /* ---------- ورودی و خروجی ---------- */
-const KNOWN = new Set(["id","word","ipa","pos","fa","en","example","exampleFa","related","tags","source","typingOnly","stage","due","updatedAt","deleted"]);
+const KNOWN = new Set(["id","word","ipa","pos","fa","en","example","exampleFa","related","tags","source","typingOnly","stage","due","updatedAt","deleted","wmain","wtype","wtest"]);
 function normalize(x){
   const word = String(x.word || "").trim(); if (!word) return null;
   const g = k => String(x[k] ?? "").trim();
@@ -670,9 +719,11 @@ function normalize(x){
   for (const k of Object.keys(x))
     if (!KNOWN.has(k) && !k.startsWith("__") && /^[A-Za-z_$][\w$]*$/.test(k) && x[k] != null) extra[k] = x[k];
   const to = x.typingOnly;   // «فقط تایپ»: true/false — غایب یعنی وضعیت قبلی دست نخورد
+  const cnt = {};            // شمارنده‌های اشتباه (wmain/wtype/wtest) — فقط مقدار عددی معتبر
+  for (const k of ["wmain","wtype","wtest"]) { const v = Number(x[k]); if (Number.isFinite(v) && v >= 0) cnt[k] = Math.min(999, Math.floor(v)); }
   return {id: String(x.id || word.toLowerCase()), word, ipa: g("ipa"), pos: g("pos"), fa: g("fa"), en: g("en"),
           example: g("example"), exampleFa: g("exampleFa"), related: g("related"), tags: g("tags"), source: g("source"),
-          ...(to === true || to === "true" ? {typingOnly: true} : (to === false || to === "false" ? {typingOnly: false} : {})), ...extra};
+          ...(to === true || to === "true" ? {typingOnly: true} : (to === false || to === "false" ? {typingOnly: false} : {})), ...cnt, ...extra};
 }
 // JSON را حتی از متن کپی‌شده از جواب هوش مصنوعی هم می‌خواند: فنس کد، متن اضافه‌ی قبل/بعد
 // و بک‌اسلش‌های اضافه (مثل \[ و \] که بعضی چت‌ها موقع کپی اضافه می‌کنند) خودش تمیز می‌کند.
@@ -718,6 +769,7 @@ async function importText(text){
       updated++;
     } else skipped++;
   }
+  await resyncLeechAll();   // تگ «مشکل‌دار» با شمارنده‌های واردشده هماهنگ شود
   toast(`${added} لغت جدید · ${updated} به‌روز · ${skipped} ردشده${importMode === "typing" ? " · به‌صورت کارت تایپ" : ""}`);
   session = null; render();
 }
@@ -726,8 +778,8 @@ async function importText(text){
 async function wipeAll(){
   await new Promise(res => { const r = store("readwrite").clear(); r.onsuccess = res; r.onerror = res; });
   words.clear();
-  for (const k of ["vocab-penalty", "vocab-imode", "vocab-rate", "vocab-fs"]) try { localStorage.removeItem(k); } catch (e) {}
-  penaltyN = 5; importMode = "main"; rate = 1; fscale = 1;
+  for (const k of ["vocab-penalty", "vocab-imode", "vocab-rate", "vocab-fs", "vocab-leech"]) try { localStorage.removeItem(k); } catch (e) {}
+  penaltyN = 5; leechN = 3; importMode = "main"; rate = 1; fscale = 1;
   typer = {stage: "all", tag: "all", star: "all", mode: "shuffle", list: null, i: 0, state: "ask", typed: "", ok: false, pen: null};
   test = {stage: "all", tag: "all", star: "all", dir: "en", mode: "shuffle", list: null, i: 0, shown: false, state: "card", verdict: null, pen: null};
   session = null;
@@ -762,9 +814,9 @@ async function checkTyping(){
   const norm = s => s.trim().toLowerCase().replace(/\s+/g, " ");
   typer.ok = norm(v) === norm(w.word); typer.typed = v;
   // زمان‌بندی مستقل تایپ (همان الگوی STAGES) — مرحله و تاریخ مرور کارت (stage/due) دست‌نخورده می‌ماند
-  if (typer.ok) { w.tstage = Math.min((Number.isInteger(w.tstage) ? w.tstage : 0) + 1, STAGES.length - 1); w.tdue = addDays(today(), STAGES[w.tstage]); }
-  else { w.tstage = 0; w.tdue = today(); }
-  w.updatedAt = Date.now(); await put(w);
+  if (typer.ok) { w.tstage = Math.min((Number.isInteger(w.tstage) ? w.tstage : 0) + 1, STAGES.length - 1); w.tdue = addDays(today(), STAGES[w.tstage]); if (w.wtype > 0) w.wtype--; }   // پاسخ درست: جبران یک اشتباه
+  else { w.tstage = 0; w.tdue = today(); w.wtype = (w.wtype || 0) + 1; }
+  await saveLeech(w);
   if (!typer.ok) typer.list.push(w.id);                           // غلط‌ها آخر جلسه تکرار می‌شوند
   typer.pen = null;
   if (!typer.ok && penaltyN > 0) { typer.pen = {need: penaltyN, done: 0, last: ""}; typer.state = "penalty"; }   // جریمه‌ی اجباری
@@ -800,7 +852,7 @@ document.addEventListener("click", async e => {
   else if (act === "endsession") { session = null; render(); }
   else if (act === "open") openWord(t.dataset.id);
   else if (act === "edit") editWord(t.dataset.id);
-  else if (act === "ltag") { listTag = t.dataset.val || "all"; renderTagBar(); renderList(); }
+  else if (act === "ltag") { listTag = t.dataset.val || "all"; render(); }   // رندر کامل تا پنل تمرین مشکل‌دارها هم با فیلتر بیاید
   else if (act === "saveedit") {                     // ذخیره‌ی فرم ویرایش — id عوض نمی‌شود تا مرور و تایپ و ستاره دست نخورد
     const w = words.get(t.dataset.id); if (!w) return;
     const g = k => ($("#e-"+k)?.value || "").trim();
@@ -808,8 +860,7 @@ document.addEventListener("click", async e => {
     if (!word) return toast("لغت نمی‌تواند خالی بماند");
     Object.assign(w, {word, ipa: g("ipa"), pos: g("pos"), fa: g("fa"), en: g("en"),
       example: g("example"), exampleFa: g("exampleFa"), related: g("related"), tags: g("tags")});
-    w.updatedAt = Date.now();
-    await put(w);
+    await saveLeech(w);   // تگ «مشکل‌دار» با شمارنده‌ها هماهنگ می‌ماند (دست‌نفس نمی‌شود حذفش کرد وقتی لغت هنوز مشکل‌دار است)
     $("#modal").innerHTML = "";
     toast("لغت به‌روز شد");
     render();
@@ -862,10 +913,17 @@ document.addEventListener("click", async e => {
     test.list = S.map(w => w.id); test.i = 0; test.shown = false; test.state = "card"; test.verdict = null; test.pen = null; render();
   }
   else if (act === "tflip") { test.shown = !test.shown; render(); }
-  else if (act === "tmark") {                                   // خودارزیابی: نتیجه گفته می‌شود؛ «بلد نبودم» = جریمه‌ی تایپ
+  else if (act === "tmark") {                                   // خودارزیابی: «بلد نبودم» ثبت اشتباه + جریمه‌ی تایپ؛ «بلد بودم» جبران
     const bad = t.dataset.v === "bad";
     test.verdict = bad ? "bad" : "ok"; test.shown = true; test.state = "result";
     test.pen = bad && penaltyN > 0 ? {need: penaltyN, done: 0, last: ""} : null;
+    const w = words.get(test.list[test.i]);
+    if (w) {
+      if (bad) w.wtest = (w.wtest || 0) + 1;
+      else if (w.wmain > 0) w.wmain--;
+      else if (w.wtest > 0) w.wtest--;
+      await saveLeech(w);
+    }
     render();
   }
   else if (act === "tpen") { submitTest(); }
@@ -888,6 +946,27 @@ document.addEventListener("click", async e => {
   else if (act === "typen") { submitTyping(); }
   else if (act === "tynext") { advanceTyping(); }
   else if (act === "tyend") { typer.list = null; typer.pen = null; render(); }
+  else if (act === "cprac") {                                   // تمرین کارتی فقط با لغت‌های مشکل‌دار (خودارزیابی، بدون تغییر زمان‌بندی)
+    const L = shuffle(live().filter(w => isProblem(w) && !w.typingOnly));
+    if (!L.length) return toast("لغت کارتیِ مشکل‌داری نیست");
+    test.list = L.map(w => w.id); test.i = 0; test.shown = false; test.state = "card"; test.verdict = null; test.pen = null;
+    tab = "test"; render();
+  }
+  else if (act === "yprac") {                                   // تمرین تایپی فقط با لغت‌های مشکل‌دار (با زمان‌بندی مستقل تایپ)
+    const L = shuffle(live().filter(isProblem));
+    if (!L.length) return toast("لغت مشکل‌داری نیست");
+    typer.list = L.map(w => w.id); typer.i = 0; typer.state = "ask"; typer.typed = ""; typer.pen = null;
+    tab = "type"; render();
+  }
+  else if (act === "goleech") { tab = "all"; listTag = LEECH_TAG; render(); }
+  else if (act === "leechreset") {
+    const w = words.get(t.dataset.id); if (!w) return;
+    delete w.wmain; delete w.wtype; delete w.wtest;
+    await saveLeech(w);
+    $("#modal").innerHTML = ""; render();
+    toast("شمارندهٔ اشتباه‌ها صفر شد");
+  }
+  else if (act === "leech") { setLeech(leechN + Number(t.dataset.d)); await resyncLeechAll(); render(); }
   else if (act === "pickfile") $("#file").click();
   else if (act === "importpaste") { const v = $("#paste").value.trim(); if (v) await importText(v); else toast("چیزی نچسبانده‌ای"); }
   else if (act === "exportjson") { await saveFile(`vocab-backup-${today()}.json`, JSON.stringify({app: "vocab", version: 1, exported: new Date().toISOString(), words: [...words.values()]}, null, 1), "text/plain"); }
@@ -899,6 +978,7 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("change", e => {
   if (e.target.id === "pen") { setPenalty(e.target.value); render(); }   // عدد جریمه‌ی تایپ‌شده در کادر
+  if (e.target.id === "leech") { setLeech(e.target.value); resyncLeechAll().then(render); }   // آستانه‌ی مشکل‌دار تایپ‌شده در کادر
 });
 document.addEventListener("keydown", e => {
   if (e.key !== "Enter") return;
