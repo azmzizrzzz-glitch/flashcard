@@ -327,13 +327,13 @@ function filterChips(st, P, ty){
   const starChips = chip(st.star==="all", P+"star", "all", "همه", base.length) +
       chip(st.star==="star", P+"star", "star", "★ ستاره‌دار", starN, !starN);
   const tagCounts = {};
-  base.forEach(w => String(w.tags||"").split(/[\s،]+/).filter(Boolean).forEach(tg => tagCounts[tg] = (tagCounts[tg]||0)+1));
+  base.forEach(w => String(w.tags||"").split(/[\s,،]+/).filter(Boolean).forEach(tg => tagCounts[tg] = (tagCounts[tg]||0)+1));
   const tagList = Object.keys(tagCounts).sort((a,b) => a===LEECH_TAG ? -1 : b===LEECH_TAG ? 1 : a.localeCompare(b)).slice(0, 12);   // تگ «مشکل‌دار» همیشه اول
   const tagChips = tagList.map(tg => chip(st.tag===tg, P+"tag", tg, tg===LEECH_TAG ? "⚠ "+esc(tg) : esc(tg), tagCounts[tg])).join("");
   const pool = base.filter(w =>
     (st.stage==="all" || (st.stage==="due" ? gD(w)<=t0 : gS(w)===Number(st.stage))) &&
     (st.star==="all" || !!w.star) &&
-    (st.tag==="all" || String(w.tags||"").split(/[\s،]+/).includes(st.tag)));
+    (st.tag==="all" || String(w.tags||"").split(/[\s,،]+/).includes(st.tag)));
   return {stageChips, starChips, tagChips, pool, hasTags: tagList.length > 0, total: base.length, chip};
 }
 
@@ -393,7 +393,7 @@ function viewAll(){
     ${prac}
     <div class="panel" id="list" style="padding:6px 14px"></div>`;
 }
-const tagsOf = w => String(w.tags||"").split(/[\s،]+/).filter(Boolean);   // تگ‌های یک لغت
+const tagsOf = w => String(w.tags||"").split(/[\s,،]+/).filter(Boolean);   // تگ‌های یک لغت
 function renderTagBar(){   // چیپ‌های تگ برای فیلترکردن فهرست لغت‌ها
   const el = $("#tagbar"); if (!el) return;
   const counts = {};
@@ -760,7 +760,7 @@ function parseLoose(text){
   const end = Math.max(s.lastIndexOf("}"), s.lastIndexOf("]")) + 1;
   if (start < 0 || end <= start) return null;
   s = s.slice(start, end);
-  for (const c of [s, s.replace(/\\([\[\]{}])/g, "$1")]) { try { return JSON.parse(c); } catch {} }
+  for (const c of [s, s.replace(/\\([[\]{}])/g, "$1")]) { try { return JSON.parse(c); } catch {} }
   return null;
 }
 async function importText(text){
