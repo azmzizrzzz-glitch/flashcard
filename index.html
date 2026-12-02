@@ -499,7 +499,7 @@ function viewType(){
       <p style="text-align:center"><button class="btn ghost small" data-act="tyend">خروج از تایپ</button></p>`;
   }
   const F = filterChips(typer, "y", true);
-  return `<div class="panel"><p class="muted" style="margin-top:0">معنی فارسی را می‌بینی و انگلیسی‌اش را تایپ می‌کنی. تایپ زمان‌بندی مستقل خودش را دارد (با همان الگوی روزها): درست = یک مرحله جلوتر؛ غلط = برگشت به روز 0 فقط در تایپ — مرور کارت اصلی عقب نمی‌رود. غلط‌ها آخر جلسه تکرار می‌شوند.${penaltyN > 0 ? ` با هر غلط جریمه هم داری: املای درست را ${penaltyN} بار پشت‌سرهم تایپ می‌کنی تا لغت بعدی بیاید (از تنظیمات قابل تغییر).` : ""} هر پاسخ درست هم اگر لغت شمارندهٔ اشتباه داشته باشد، یکی از آن‌ها را کم می‌کند. معادل‌های ثبت‌شدهٔ لغت — در «مرتبط‌ها» یا «معادل‌های قابل‌قبول» — هم مثل پاسخ درست حساب می‌شوند؛ اگر معادل درستی قبول نشد، روی صفحهٔ غلط «این هم معادل است» را بزن: ${penaltyN > 0 ? "غلط، جریمه و روز صفر" : "غلط و روز صفر"} پس گرفته می‌شود و معادل برای دفعات بعد ثبت می‌ماند.</p>
+  return `<div class="panel"><p class="muted" style="margin-top:0">معنی فارسی را می‌بینی و انگلیسی‌اش را تایپ می‌کنی. تایپ زمان‌بندی مستقل خودش را دارد (با همان الگوی روزها): درست = یک مرحله جلوتر؛ غلط = برگشت به روز 0 فقط در تایپ — مرور کارت اصلی عقب نمی‌رود. غلط‌ها آخر جلسه تکرار می‌شوند.${penaltyN > 0 ? ` با هر غلط جریمه هم داری: املای درست را ${penaltyN} بار پشت‌سرهم تایپ می‌کنی تا لغت بعدی بیاید (از تنظیمات قابل تغییر؛ اگر وسط جریمه حوصله‌ات تمام شد، دکمه‌ی «رد کردن جریمه» می‌گذردت و فقط غلطِ ثبت‌شده می‌ماند).` : ""} هر پاسخ درست هم اگر لغت شمارندهٔ اشتباه داشته باشد، یکی از آن‌ها را کم می‌کند. معادل‌های ثبت‌شدهٔ لغت — در «مرتبط‌ها» یا «معادل‌های قابل‌قبول» — هم مثل پاسخ درست حساب می‌شوند؛ اگر معادل درستی قبول نشد، روی صفحهٔ غلط «این هم معادل است» را بزن: ${penaltyN > 0 ? "غلط، جریمه و روز صفر" : "غلط و روز صفر"} پس گرفته می‌شود و معادل برای دفعات بعد ثبت می‌ماند.</p>
     <label class="f">کدام لغت‌ها؟ (بر اساس مرحله‌ی تایپ)</label>
     <div class="fchips">${F.stageChips}</div>
     <label class="f">ستاره‌ها</label>
@@ -561,6 +561,7 @@ const penCardHTML = (w, P, act) => `<div class="card" data-nofocus>${starBtn(w)}
     <div class="ipa">${esc(w.ipa)}${w.pos ? " · " + esc(w.pos) : ""}</div>${speakBar(w)}<hr>${detailsHTML(w)}
     <input type="text" id="ans" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="املای درست را بنویس…" aria-label="تایپ جریمه">
     <button class="btn" data-act="${act}">ثبت (${P.done} از ${P.need})</button>
+    <button class="btn ghost small" data-act="${act === "typen" ? "typenskip" : "tpenskip"}">رد کردن جریمه</button>
     <div class="hint">Enter = ثبت</div></div>`;
 // یک تایپ در جریمه را می‌سنجد: درست = یکی به شمارنده؛ غلط = صفر شدن شمارنده + نگه‌داشتن متن برای تصحیح (اثر دیگری ندارد)
 function checkPen(P, w){
@@ -614,7 +615,7 @@ function viewTest(){
       <div class="two"><button class="btn ghost" data-act="tprev">قبلی</button><button class="btn" data-act="tnext">بعدی</button></div>` + foot;
   }
   const F = filterChips(test, "t");
-  return `<div class="panel"><p class="muted" style="margin-top:0">اینجا می‌توانی هر لغتی را هر چند بار که خواستی مرور کنی، بدون این‌که زمان‌بندی تغییر کند. بعد از ورق‌زدن، خودت را ارزیابی کن: با «بلد بودم» نتیجه «درست بود» و با «بلد نبودم» نتیجه «غلط بود» نشان داده می‌شود${penaltyN > 0 ? ` و جریمه‌ی تایپ (${penaltyN} بار نوشتن املای درست) فعال می‌شود` : ""}. «بلد نبودم» در شمارندهٔ اشتباه لغت ثبت می‌شود و «بلد بودم» اگر لغت شمارندهٔ اشتباه داشته باشد، یکی را جبران می‌کند.</p>
+  return `<div class="panel"><p class="muted" style="margin-top:0">اینجا می‌توانی هر لغتی را هر چند بار که خواستی مرور کنی، بدون این‌که زمان‌بندی تغییر کند. بعد از ورق‌زدن، خودت را ارزیابی کن: با «بلد بودم» نتیجه «درست بود» و با «بلد نبودم» نتیجه «غلط بود» نشان داده می‌شود${penaltyN > 0 ? ` و جریمه‌ی تایپ (${penaltyN} بار نوشتن املای درست) فعال می‌شود` : ""}. «بلد نبودم» در شمارندهٔ اشتباه لغت ثبت می‌شود و «بلد بودم» اگر لغت شمارندهٔ اشتباه داشته باشد، یکی را جبران می‌کند. جریمه اجباری نیست — با دکمه‌ی «رد کردن جریمه» می‌توانی بدون تایپ رد شوی و فقط نتیجه‌ی «غلط بود» ثبت می‌ماند.</p>
     <label class="f">کدام لغت‌ها؟ (بر اساس مرحله)</label>
     <div class="fchips">${F.stageChips}</div>
     <label class="f">ستاره‌ها</label>
@@ -673,7 +674,7 @@ function viewSettings(){
   <div class="panel"><h2 style="margin-top:0">✍️ جریمه‌ی غلط تایپ</h2>
     <p class="muted" style="margin-top:0">هر بار در تب «تایپ» یا «تست» املای لغتی را غلط بزنی، تا از آن لغت بگذری باید املای درستش را به تعداد همین عدد پشت‌سرهم تایپ کنی (املای درست را می‌بینی و کپی می‌کنی). یک غلط وسط کار، شمارنده را صفر می‌کند. صفر = جریمه خاموش.</p>
     <div class="stepper"><button class="btn ghost small" data-act="pen" data-d="-1" aria-label="کمتر">−</button><input type="number" id="pen" min="0" max="${PEN_MAX}" step="1" value="${penaltyN}" inputmode="numeric" aria-label="تعداد تایپ جریمه"><button class="btn ghost small" data-act="pen" data-d="1" aria-label="بیشتر">+</button></div>
-    <p class="muted" style="text-align:center;margin:6px 0 0">${penaltyN === 0 ? "جریمه خاموش است" : `${penaltyN} بار تایپ درست پشت‌سرهم`}</p></div>
+    <p class="muted" style="text-align:center;margin:6px 0 0">${penaltyN === 0 ? "جریمه خاموش است" : `${penaltyN} بار تایپ درست پشت‌سرهم — وسط کار هم دکمه‌ی «رد کردن جریمه» هست`}</p></div>
   <div class="panel"><h2 style="margin-top:0">⚠ آستانهٔ لغت مشکل‌دار</h2>
     <p class="muted" style="margin-top:0">هر لغتی که مجموع اشتباه‌هایش در مرور اصلی، تایپ و تست به این عدد برسد «مشکل‌دار» می‌شود: تگ پین‌شدهٔ «مشکل‌دار» می‌گیرد، در لیست لغت‌ها با نشان قرمز ×ن دیده می‌شود و می‌توانی فقط روی همین‌ها تمرین کنی — با دکمه‌های «تمرین کارتی/تایپی» در بخش لغت‌ها، یا با انتخاب تگ «مشکل‌دار» در تست و تایپ. هر پاسخ درست در تایپ و تست یکی از اشتباه‌ها را جبران می‌کند؛ لغت وقتی زیر آستانه برود خودش از لیست خارج می‌شود. صفر کردن دستی هم از صفحهٔ خود لغت ممکن است.</p>
     <div class="stepper"><button class="btn ghost small" data-act="leech" data-d="-1" aria-label="کمتر">−</button><input type="number" id="leech" min="${LEECH_MIN}" max="${LEECH_MAX}" step="1" value="${leechN}" inputmode="numeric" aria-label="آستانهٔ مشکل‌دار"><button class="btn ghost small" data-act="leech" data-d="1" aria-label="بیشتر">+</button></div>
@@ -988,6 +989,12 @@ document.addEventListener("click", async e => {
   }
   else if (act === "tycheck") { submitTyping(); }
   else if (act === "typen") { submitTyping(); }
+  else if (act === "typenskip") {              // رد کردن جریمه‌ی تایپ: غلط و روز صفر و تکرار آخر جلسه می‌ماند، فقط تایپِ جریمه بخشیده می‌شود
+    if (typer.state === "penalty" && typer.pen) { typer.pen = null; typer.state = "result"; render(); }
+  }
+  else if (act === "tpenskip") {               // همان رد کردن جریمه در حالت تست (نتیجه‌ی «غلط بود» ثبت‌شده می‌ماند)
+    if (test.pen) { test.pen = null; render(); }
+  }
   else if (act === "synok") { await synAccept(); }
   else if (act === "tynext") { advanceTyping(); }
   else if (act === "tyend") { typer.list = null; typer.pen = null; typer.syn = false; typer.altadded = false; typer.prev = null; render(); }
