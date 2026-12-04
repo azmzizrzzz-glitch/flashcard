@@ -62,16 +62,16 @@ button{cursor:pointer;border:0;background:none}
 .fchip:disabled{opacity:.4;cursor:default}
 .card{background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);min-height:320px;padding:28px 22px;
   display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px;margin:14px 0;cursor:pointer;position:relative}
-.card .word{font-size:2.4rem;font-weight:700;line-height:1.2;letter-spacing:-.01em;direction:ltr;cursor:pointer}
-.card .ipa{color:var(--mute);direction:ltr;font-size:1rem}
-.card .fa-big{font-size:1.9rem;font-weight:700;line-height:1.5}
+.card .word{font-size:calc(2.4rem*var(--fs-word,1));font-weight:700;line-height:1.2;letter-spacing:-.01em;direction:ltr;cursor:pointer}
+.card .ipa{color:var(--mute);direction:ltr;font-size:calc(1rem*var(--fs-ipa,1))}
+.card .fa-big{font-size:calc(1.9rem*var(--fs-fa,1));font-weight:700;line-height:1.5}
 .card .hint{color:var(--mute);font-size:.85rem;margin-top:14px}
 .card hr{width:60%;border:0;border-top:1px solid var(--line);margin:10px 0}
-.card .fa{font-size:1.35rem;font-weight:600}
-.card .en{color:var(--mute);direction:ltr}
-.card .ex{direction:ltr;font-style:italic;margin-top:6px}
-.card .exfa{color:var(--mute);font-size:.95rem}
-.card .rel{color:var(--mute);font-size:.82rem;direction:ltr}
+.card .fa{font-size:calc(1.35rem*var(--fs-fa,1));font-weight:600}
+.card .en{color:var(--mute);direction:ltr;font-size:calc(1rem*var(--fs-en,1))}
+.card .ex{direction:ltr;font-style:italic;margin-top:6px;font-size:calc(1rem*var(--fs-ex,1));display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.card .exfa{color:var(--mute);font-size:calc(.95rem*var(--fs-exfa,1))}
+.card .rel{color:var(--mute);font-size:calc(.82rem*var(--fs-rel,1));direction:ltr}
 .card input#ans{width:100%;max-width:300px;min-height:52px;font-size:1.25rem;text-align:center;border-radius:14px;
   border:1.5px solid var(--line);background:var(--bg);padding:8px 14px}
 .starbtn{position:absolute;top:10px;inset-inline-start:10px;width:42px;height:42px;border-radius:50%;font-size:1.45rem;
@@ -81,6 +81,10 @@ button{cursor:pointer;border:0;background:none}
 .speakbar{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}
 .icon-btn{width:44px;height:44px;border-radius:50%;background:var(--acc-soft);color:var(--acc);font-size:1.2rem;display:inline-flex;align-items:center;justify-content:center}
 .icon-btn.mini{width:34px;height:34px;font-size:1rem;flex:none}
+.fsbox{border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:2px 12px 10px;margin-top:10px}
+.fsrow{padding:8px 0;border-bottom:1px dashed var(--line)}
+.fsrow:last-of-type{border-bottom:0}
+.fslabel{display:block;font-size:.85rem;font-weight:600;margin-bottom:2px}
 .diff{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:8px;direction:ltr;text-align:left}
 .difflabel{font-size:.75rem;color:var(--mute);margin-top:6px}
 .diffrow{font-size:1.2rem;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;line-height:1.7}
@@ -220,6 +224,29 @@ function applyFs(v, save = true){
   if (save) try { localStorage.setItem("vocab-fs", String(v)); } catch (e) {}
 }
 applyFs(fscale, false);   // موقع شروع فقط اعمال می‌شود؛ ذخیره فقط وقتی کاربر خودش تغییر دهد
+/* تنظیم دقیق اندازهٔ هر بخش از کارت — زیرمنوی تب «تنظیمات»؛ درصد هر بخش روی اندازهٔ کلی ضرب می‌شود */
+const FSPARTS = [["word","لغت انگلیسی"],["ipa","تلفظ (IPA)"],["fa","معنی فارسی"],["en","توضیح انگلیسی"],["ex","جمله‌ی نمونه"],["exfa","ترجمه‌ی جمله"],["rel","لغت‌های مرتبط"]];
+const FSMUL = [[.8,"۸۰٪"],[1,"۱۰۰٪"],[1.25,"۱۲۵٪"],[1.5,"۱۵۰٪"],[1.75,"۱۷۵٪"]];
+let fsEl = {word:1, ipa:1, fa:1, en:1, ex:1, exfa:1, rel:1};
+try { const v = JSON.parse(localStorage.getItem("vocab-fs-el") || "null");
+      if (v && typeof v === "object") for (const [k] of FSPARTS) { const n = parseFloat(v[k]); if (Number.isFinite(n) && n >= .5 && n <= 3) fsEl[k] = n; } } catch (e) {}
+function applyFsEl(){
+  for (const [k] of FSPARTS) document.documentElement.style.setProperty("--fs-" + k, String(fsEl[k]));
+}
+function setFsEl(k, v){
+  if (!(k in fsEl)) return;
+  const n = parseFloat(v); if (!Number.isFinite(n) || n < .5 || n > 3) return;
+  fsEl[k] = n;
+  try { localStorage.setItem("vocab-fs-el", JSON.stringify(fsEl)); } catch (e) {}
+  applyFsEl();
+}
+function resetFsEl(){
+  fsEl = {word:1, ipa:1, fa:1, en:1, ex:1, exfa:1, rel:1};
+  try { localStorage.removeItem("vocab-fs-el"); } catch (e) {}
+  applyFsEl();
+}
+applyFsEl();   // اعمال مقادیر ذخیره‌شده موقع شروع
+let fsOpen = false;   // باز/بسته بودن زیرمنوی تنظیم دقیق فونت
 /* جریمه‌ی غلط تایپ: چند بار پشت‌سرهم باید املای درست را تایپ کنی تا از لغت بگذری — فقط از تب «تنظیمات»؛ ۰ = خاموش */
 const PEN_MAX = 20;
 let penaltyN = 5;
@@ -265,9 +292,10 @@ function frontHTML(w, dir){
   return `<div class="word" data-act="speak" data-text="${esc(w.word)}" data-id="${esc(w.id)}">${esc(w.word)}</div>
           <div class="ipa">${esc(w.ipa)}${w.pos ? " · " + esc(w.pos) : ""}</div>${speakBar(w)}`;
 }
+const exSpk = w => `<button class="icon-btn mini" data-act="speak" data-text="${esc(w.example)}" aria-label="تلفظ جمله‌ی نمونه">🔊</button>`;
 function detailsHTML(w){
   return `${w.en ? `<div class="en">${esc(w.en)}</div>` : ""}
-    ${w.example ? `<div class="ex">${esc(w.example)}</div>` : ""}
+    ${w.example ? `<div class="ex"><span>${esc(w.example)}</span>${exSpk(w)}</div>` : ""}
     ${w.exampleFa ? `<div class="exfa">${esc(w.exampleFa)}</div>` : ""}
     ${w.related ? `<div class="rel">${esc(w.related)}</div>` : ""}`;
 }
@@ -661,6 +689,24 @@ const AI_PROMPT = `تو از این لحظه «دستیار لغت‌نامه‌
 
 حالا فقط بنویس: «آماده‌ام» — و از پیام بعدی، جواب‌هایت فقط همان JSON باشد.`;
 
+/* زیرمنوی تنظیم دقیق فونت: یک ردیف برای هر بخش کارت + کارت پیش‌نمایش زنده */
+function fsSubmenu(){
+  const rows = FSPARTS.map(([k, label]) => `<div class="fsrow"><span class="fslabel">${label}</span>
+      <div class="fchips">${FSMUL.map(([v, l]) => `<button class="fchip${fsEl[k] === v ? " on" : ""}" data-act="fsel" data-k="${k}" data-v="${v}" aria-label="${label} ${l}">${l}</button>`).join("")}</div></div>`).join("");
+  return `<div class="fsbox">
+    <p class="muted" style="margin:10px 0 8px">درصدِ هر بخش ضرب‌شونده روی اندازه‌ی کلی بالاست؛ مثلاً اگر کلی روی ۱۱۵٪ باشد و «جمله‌ی نمونه» روی ۱۵۰٪، جمله نمونه ۱۷۲٪ اندازه‌ی معمولی می‌شود. انتخاب‌ها روی همین دستگاه ذخیره می‌شود و روی همه‌ی کارت‌ها — مرور، تست، تایپ، جریمه و صفحه‌ی خود لغت — اعمال می‌شود.</p>
+    <div class="card" style="min-height:0;gap:6px;padding:16px;cursor:default;box-shadow:none;margin:0 0 10px" data-nofocus>
+      <div class="word">resilient</div>
+      <div class="ipa">/rɪˈzɪliənt/ · adj.</div>
+      <div class="fa">تاب‌آور</div>
+      <div class="en">able to recover quickly</div>
+      <div class="ex"><span>He proved remarkably resilient.</span>${exSpk({example: "He proved remarkably resilient."})}</div>
+      <div class="exfa">او فوق‌العاده تاب‌آور نشان داد.</div>
+      <div class="rel">resilience (n.)</div></div>
+    ${rows}
+    <p style="margin:10px 0 0"><button class="btn ghost small" data-act="fsreset">بازنشانی همه به ۱۰۰٪</button></p></div>`;
+}
+
 /* --- تنظیمات (پیش‌فرض‌های سراسری برنامه) --- */
 function viewSettings(){
   const spd = RATES.map(([r,l]) =>
@@ -672,8 +718,10 @@ function viewSettings(){
     <div class="fchips">${spd}</div>
     <p style="margin:10px 0 0"><button class="btn soft small" data-act="spktest">🔊 نمونه بشنو</button></p></div>
   <div class="panel"><h2 style="margin-top:0">🔤 اندازه‌ی فونت</h2>
-    <p class="muted" style="margin-top:0">متن کل برنامه را بزرگ یا کوچک کن؛ انتخابت روی همین دستگاه ذخیره می‌ماند. ۱۰۰٪ = اندازه‌ی معمولی.</p>
-    <div class="fchips">${fsz}</div></div>
+    <p class="muted" style="margin-top:0">اندازه‌ی کلی متن کل برنامه؛ ۱۰۰٪ = اندازه‌ی معمولی. برای بزرگ یا کوچک‌کردن تک‌تک بخش‌های کارت — لغت، تلفظ، معنی، توضیح، جمله‌ی نمونه، ترجمه‌ی جمله و مرتبط‌ها — زیرمنوی تنظیم دقیق را باز کن.</p>
+    <div class="fchips">${fsz}</div>
+    <p style="margin:12px 0 0"><button class="btn ${fsOpen ? "" : "soft"}" data-act="fsmenu">${fsOpen ? "▲ بستن زیرمنوی تنظیم دقیق" : "⚙ تنظیم دقیق هر بخش از کارت — باز کردن زیرمنو"}</button></p>
+    ${fsOpen ? fsSubmenu() : ""}</div>
   <div class="panel"><h2 style="margin-top:0">✍️ جریمه‌ی غلط تایپ</h2>
     <p class="muted" style="margin-top:0">هر بار در تب «تایپ» یا «تست» املای لغتی را غلط بزنی، تا از آن لغت بگذری باید املای درستش را به تعداد همین عدد پشت‌سرهم تایپ کنی (املای درست را می‌بینی و کپی می‌کنی). یک غلط وسط کار، شمارنده را صفر می‌کند. صفر = جریمه خاموش.</p>
     <div class="stepper"><button class="btn ghost small" data-act="pen" data-d="-1" aria-label="کمتر">−</button><input type="number" id="pen" min="0" max="${PEN_MAX}" step="1" value="${penaltyN}" inputmode="numeric" aria-label="تعداد تایپ جریمه"><button class="btn ghost small" data-act="pen" data-d="1" aria-label="بیشتر">+</button></div>
@@ -804,8 +852,10 @@ async function importText(text){
 async function wipeAll(){
   await new Promise(res => { const r = store("readwrite").clear(); r.onsuccess = res; r.onerror = res; });
   words.clear();
-  for (const k of ["vocab-penalty", "vocab-imode", "vocab-rate", "vocab-fs", "vocab-leech"]) try { localStorage.removeItem(k); } catch (e) {}
+  for (const k of ["vocab-penalty", "vocab-imode", "vocab-rate", "vocab-fs", "vocab-fs-el", "vocab-leech"]) try { localStorage.removeItem(k); } catch (e) {}
   penaltyN = 5; leechN = 3; importMode = "main"; rate = 1; fscale = 1;
+  fsEl = {word:1, ipa:1, fa:1, en:1, ex:1, exfa:1, rel:1}; fsOpen = false;
+  applyFs(1, false); applyFsEl();   // متغیرهای CSS هم واقعاً به حالت اول برگردند
   typer = {stage: "all", tag: "all", star: "all", mode: "shuffle", list: null, i: 0, state: "ask", typed: "", ok: false, syn: false, altadded: false, prev: null, pen: null};
   test = {stage: "all", tag: "all", star: "all", dir: "en", mode: "shuffle", list: null, i: 0, shown: false, state: "card", verdict: null, pen: null};
   session = null;
@@ -891,7 +941,7 @@ document.addEventListener("click", async e => {
   else if (act === "star") {
     e.stopPropagation();
     const w = words.get(t.dataset.id); w.star = !w.star; w.updatedAt = Date.now(); await put(w);
-    if (tab === "all") { if ($("#modal").innerHTML) openWord(w.id); renderList(); } else render();
+    if (tab === "all") { if (($("#modal").innerHTML)) openWord(w.id); renderList(); } else render();
   }
   else if (act === "start") { const q = dueList().map(w => w.id); session = {queue: q, total: q.length, done: 0, revealed: false}; render(); }
   else if (act === "flip") { session.revealed = true; render(); }
@@ -947,6 +997,9 @@ document.addEventListener("click", async e => {
   else if (act === "tstar") { test.star = t.dataset.val; render(); }
   else if (act === "rate") { setRate(parseFloat(t.dataset.r)); render(); }
   else if (act === "fs") { applyFs(parseFloat(t.dataset.v)); render(); }
+  else if (act === "fsmenu") { fsOpen = !fsOpen; render(); }             // باز/بسته کردن زیرمنوی تنظیم دقیق فونت
+  else if (act === "fsel") { setFsEl(t.dataset.k, t.dataset.v); render(); }   // اندازه‌ی یک بخش از کارت
+  else if (act === "fsreset") { resetFsEl(); render(); }
   else if (act === "spktest") { speak("vocabulary"); }
   else if (act === "copyprompt") {
     try { await navigator.clipboard.writeText(AI_PROMPT); toast("پرامپت کپی شد"); }
