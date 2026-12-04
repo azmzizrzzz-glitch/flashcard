@@ -478,8 +478,11 @@ function viewType(){
       <p style="text-align:center;margin:10px 0"><button class="btn soft" data-act="synok">این هم معادل است — غلط پس گرفته شود</button>
       <span class="muted" style="display:block;margin-top:4px;font-size:.8rem">اگر چیزی که نوشتی معادل درست این لغت است، این‌جا ثبتش کن؛ از این به بعد همان هم قبول است.</span></p>
       <p style="text-align:center"><button class="btn ghost small" data-act="tyend">خروج از تایپ</button></p>`;
+    const repeated = typer.ok && typer.list.indexOf(w.id) < typer.i;   // این نتیجه، تکرارِ آخر جلسه‌ی یک غلط است
     const moved = typer.ok
-      ? `تایپ: یک مرحله جلوتر (${stageLabel(w.tstage)}) · تمرین بعدی ${whenText(daysBetween(today(), w.tdue))}`
+      ? (repeated
+          ? `تایپ: روز 0 · همین امروز دوباره — تکرارِ آخر جلسه مرحله را جلو نمی‌برد (مرور کارت دست‌نخورده)`
+          : `تایپ: یک مرحله جلوتر (${stageLabel(w.tstage)}) · تمرین بعدی ${whenText(daysBetween(today(), w.tdue))}`)
       : `تایپ برگشت به ${stageLabel(w.tstage)} · همین امروز دوباره (مرور کارت دست‌نخورده)`;
     const penDone = typer.pen && typer.pen.done >= typer.pen.need ? `<p class="muted" style="margin:4px 0;color:var(--acc)">✓ جریمه‌ی ${typer.pen.need} باری کامل شد</p>` : "";
     return `<div class="muted" style="display:flex;justify-content:space-between"><span>${typer.i+1} از ${typer.list.length}</span><span>نتیجه</span></div>
@@ -499,7 +502,7 @@ function viewType(){
       <p style="text-align:center"><button class="btn ghost small" data-act="tyend">خروج از تایپ</button></p>`;
   }
   const F = filterChips(typer, "y", true);
-  return `<div class="panel"><p class="muted" style="margin-top:0">معنی فارسی را می‌بینی و انگلیسی‌اش را تایپ می‌کنی. تایپ زمان‌بندی مستقل خودش را دارد (با همان الگوی روزها): درست = یک مرحله جلوتر؛ غلط = برگشت به روز 0 فقط در تایپ — مرور کارت اصلی عقب نمی‌رود. غلط‌ها آخر جلسه تکرار می‌شوند.${penaltyN > 0 ? ` با هر غلط جریمه هم داری: املای درست را ${penaltyN} بار پشت‌سرهم تایپ می‌کنی تا لغت بعدی بیاید (از تنظیمات قابل تغییر؛ اگر وسط جریمه حوصله‌ات تمام شد، دکمه‌ی «رد کردن جریمه» می‌گذردت و فقط غلطِ ثبت‌شده می‌ماند).` : ""} هر پاسخ درست هم اگر لغت شمارندهٔ اشتباه داشته باشد، یکی از آن‌ها را کم می‌کند. معادل‌های ثبت‌شدهٔ لغت — در «مرتبط‌ها» یا «معادل‌های قابل‌قبول» — هم مثل پاسخ درست حساب می‌شوند؛ اگر معادل درستی قبول نشد، روی صفحهٔ غلط «این هم معادل است» را بزن: ${penaltyN > 0 ? "غلط، جریمه و روز صفر" : "غلط و روز صفر"} پس گرفته می‌شود و معادل برای دفعات بعد ثبت می‌ماند.</p>
+  return `<div class="panel"><p class="muted" style="margin-top:0">معنی فارسی را می‌بینی و انگلیسی‌اش را تایپ می‌کنی. تایپ زمان‌بندی مستقل خودش را دارد (با همان الگوی روزها): درست = یک مرحله جلوتر؛ غلط = برگشت به روز 0 فقط در تایپ — مرور کارت اصلی عقب نمی‌رود. غلط‌ها آخر جلسه تکرار می‌شوند و حتی اگر در همان تکرار درست بنویسی، لغت در روز 0 می‌ماند و فقط در جلسه‌ی بعدی یک مرحله جلو می‌رود.${penaltyN > 0 ? ` با هر غلط جریمه هم داری: املای درست را ${penaltyN} بار پشت‌سرهم تایپ می‌کنی تا لغت بعدی بیاید (از تنظیمات قابل تغییر؛ اگر وسط جریمه حوصله‌ات تمام شد، دکمه‌ی «رد کردن جریمه» می‌گذردت و فقط غلطِ ثبت‌شده می‌ماند).` : ""} هر پاسخ درست هم اگر لغت شمارندهٔ اشتباه داشته باشد، یکی از آن‌ها را کم می‌کند. معادل‌های ثبت‌شدهٔ لغت — در «مرتبط‌ها» یا «معادل‌های قابل‌قبول» — هم مثل پاسخ درست حساب می‌شوند؛ اگر معادل درستی قبول نشد، روی صفحهٔ غلط «این هم معادل است» را بزن: ${penaltyN > 0 ? "غلط، جریمه و روز صفر" : "غلط و روز صفر"} پس گرفته می‌شود و معادل برای دفعات بعد ثبت می‌ماند.</p>
     <label class="f">کدام لغت‌ها؟ (بر اساس مرحله‌ی تایپ)</label>
     <div class="fchips">${F.stageChips}</div>
     <label class="f">ستاره‌ها</label>
@@ -712,7 +715,7 @@ function viewData(){
   "alt": "occasionally, at times",
   "tags": "personality",
   "typingOnly": true
-}]}</pre><p class="muted">فقط «word» اجباری است؛ فیلد اختیاری «typingOnly»: true یعنی این لغت فقط برای تمرین تایپ است و در مرور اصلی نمی‌آید (بعداً از صفحه‌ی خود لغت هم می‌توانی تغییرش بدهی). فیلد اختیاری «alt» معادل‌های درستی است که در تایپ به‌عنوان پاسخ درست قبول می‌شوند؛ برنامه با دکمه‌ی «این هم معادل است» خودش پُرش می‌کند و از فرم ویرایش هم قابل تغییر است. آیتم‌های «related» هم در تایپ قبول می‌شوند.</p></details></div>
+}]}</pre><p class="muted">فقط «word» اجباری است؛ فیلد اختیاری «typingOnly": true یعنی این لغت فقط برای تمرین تایپ است و در مرور اصلی نمی‌آید (بعداً از صفحه‌ی خود لغت هم می‌توانی تغییرش بدهی). فیلد اختیاری «alt» معادل‌های درستی است که در تایپ به‌عنوان پاسخ درست قبول می‌شوند؛ برنامه با دکمه‌ی «این هم معادل است» خودش پُرش می‌کند و از فرم ویرایش هم قابل تغییر است. آیتم‌های «related» هم در تایپ قبول می‌شوند.</p></details></div>
   <div class="panel"><h2 style="margin-top:0">پشتیبان و انتقال</h2>
     <p class="muted" style="margin-top:0">پشتیبان کامل شامل مرحله و زمان مرور، مرحله و زمان تایپ، ستاره، معادل‌های قابل‌قبول و شمارندهٔ اشتباه‌های هر لغت است. آن را برای خودت در تلگرام بفرست و در دستگاه دیگر وارد کن؛ نسخه‌ی جدیدتر هر لغت برنده می‌شود.</p>
     <button class="btn" data-act="exportjson">گرفتن پشتیبان (JSON)</button>
@@ -840,8 +843,13 @@ async function checkTyping(){
   typer.ok = direct || syn; typer.syn = !direct && syn; typer.altadded = false;
   typer.prev = {tstage: w.tstage, tdue: w.tdue, wtype: w.wtype || 0};   // برای پس‌گرفتن غلط با «این هم معادل است»
   // زمان‌بندی مستقل تایپ (همان الگوی STAGES) — مرحله و تاریخ مرور کارت (stage/due) دست‌نخورده می‌ماند
-  if (typer.ok) { w.tstage = Math.min((Number.isInteger(w.tstage) ? w.tstage : 0) + 1, STAGES.length - 1); w.tdue = addDays(today(), STAGES[w.tstage]); if (w.wtype > 0) w.wtype--; }   // پاسخ درست: جبران یک اشتباه
-  else { w.tstage = 0; w.tdue = today(); w.wtype = (w.wtype || 0) + 1; }
+  // تکرارِ آخرِ جلسه (کپی بعد از غلط): حتی اگر درست جواب داده شود، لغت در روز 0 می‌ماند تا غلطِ همین جلسه پاک نشود
+  const isRepeat = typer.list.indexOf(w.id) < typer.i;   // نسخهٔ زودتر از همین لغت در صف هست = این تکرارِ آخر جلسه است
+  if (typer.ok) {
+    if (isRepeat) { w.tstage = 0; w.tdue = today(); }
+    else { w.tstage = Math.min((Number.isInteger(w.tstage) ? w.tstage : 0) + 1, STAGES.length - 1); w.tdue = addDays(today(), STAGES[w.tstage]); }
+    if (w.wtype > 0) w.wtype--;   // جبران یک اشتباه
+  } else { w.tstage = 0; w.tdue = today(); w.wtype = (w.wtype || 0) + 1; }
   await saveLeech(w);
   if (!typer.ok) typer.list.push(w.id);                           // غلط‌ها آخر جلسه تکرار می‌شوند
   typer.pen = null;
@@ -858,8 +866,9 @@ async function synAccept(){
     if (typer.prev.tdue === undefined) delete w.tdue; else w.tdue = typer.prev.tdue;
     if (typer.prev.wtype) w.wtype = typer.prev.wtype; else delete w.wtype;
   }
-  w.tstage = Math.min((Number.isInteger(w.tstage) ? w.tstage : 0) + 1, STAGES.length - 1);
-  w.tdue = addDays(today(), STAGES[w.tstage]);
+  if (typer.list.indexOf(w.id) < typer.i) { w.tstage = 0; w.tdue = today(); }   // تکرارِ آخر جلسه: در روز 0 می‌ماند، جلو نمی‌رود
+  else { w.tstage = Math.min((Number.isInteger(w.tstage) ? w.tstage : 0) + 1, STAGES.length - 1);
+         w.tdue = addDays(today(), STAGES[w.tstage]); }
   if (w.wtype > 0) w.wtype--;
   typer.altadded = addAlt(w, typer.typed);
   typer.ok = true; typer.syn = true; typer.pen = null;
